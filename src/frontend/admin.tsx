@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Heading, Inline, Label, Link, List, ListItem, LoadingButton, ProgressBar, SectionMessage, Stack, Strong, Text, Textfield } from '@forge/react';
+import ForgeReconciler, { useProductContext, Heading, Inline, Label, Link, List, ListItem, LoadingButton, ProgressBar, SectionMessage, Stack, Strong, Text, Textfield } from '@forge/react';
 import { call, isErr } from './call';
 import type { AppConfig } from '../backend/config';
 import type { LoadState, LoadStep } from '../backend/loader';
 
 function Admin() {
+  const site = useProductContext()?.siteUrl ?? '';
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [projectKey, setProjectKey] = useState('QUAL');
   const [busy, setBusy] = useState(false);
@@ -91,7 +92,7 @@ function Admin() {
             <List type="unordered">
               {result.openIssues.map((i) => (
                 <ListItem key={i.key}>
-                  <Link href={`/browse/${i.key}`}>{i.key}</Link> {i.summary}
+                  <Link href={`${site}/browse/${i.key}`}>{i.key}</Link> {i.summary}
                 </ListItem>
               ))}
             </List>

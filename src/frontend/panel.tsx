@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ForgeReconciler, { Box, ButtonGroup, LoadingButton, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Strong, Text, xcss } from '@forge/react';
+import ForgeReconciler, { useProductContext, Box, ButtonGroup, LoadingButton, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Strong, Text, xcss } from '@forge/react';
 import { call, isErr } from './call';
 import type { AnalysisView } from '../backend/analysis-service';
 import type { CapaTasksResult, EightDResult } from '../backend/capa-service';
@@ -14,6 +14,7 @@ function matchAppearance(pct: number): 'success' | 'inprogress' | 'default' {
 }
 
 function Panel() {
+  const site = useProductContext()?.siteUrl ?? '';
   const [view, setView] = useState<AnalysisView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'8d' | 'capa' | 'refresh' | null>(null);
@@ -73,7 +74,7 @@ function Panel() {
               <Text>
                 <Strong>{i + 1}</Strong>
               </Text>
-              <Link href={`/browse/${m.key}`}>{m.key}</Link>
+              <Link href={`${site}/browse/${m.key}`}>{m.key}</Link>
               <Lozenge appearance={matchAppearance(m.matchPercent)} isBold>{`${m.matchPercent}% match`}</Lozenge>
               {!m.resolved && <Lozenge appearance="moved">open</Lozenge>}
             </Inline>
@@ -128,7 +129,7 @@ function Panel() {
           <Stack space="space.050">
             {tasks.tasks.map((t) => (
               <Inline key={t.key} space="space.100">
-                <Link href={`/browse/${t.key}`}>{t.key}</Link>
+                <Link href={`${site}/browse/${t.key}`}>{t.key}</Link>
                 <Text>{t.summary}</Text>
               </Inline>
             ))}
