@@ -1,0 +1,1 @@
+window.DUR={"hook": 12.44, "pain": 8.99, "brand": 7.61, "issue": 12.26, "panel": 17.46, "how": 16.28, "eightd": 17.52, "capa": 11.36, "rovo": 17.46, "agent": 11.28, "forge": 14.13, "tryit": 7.91, "close": 6.3};

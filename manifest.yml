@@ -1,0 +1,178 @@
+# CAPA Copilot: one Forge app, four entry points, one analysis core (src/core).
+modules:
+  jira:issuePanel:
+    - key: capa-copilot-panel
+      title: CAPA Copilot
+      icon: resource:static;icon.svg
+      resource: panel
+      render: native
+      resolver:
+        function: panel-resolver
+  jira:adminPage:
+    - key: capa-copilot-admin
+      title: CAPA Copilot
+      resource: admin
+      render: native
+      resolver:
+        function: admin-resolver
+  trigger:
+    - key: capa-issue-created
+      function: on-issue-created
+      events:
+        - avi:jira:created:issue
+  rovo:agent:
+    - key: capa-copilot-agent
+      name: CAPA Copilot
+      description: Finds similar past nonconformances with their root causes and
+        fixes, drafts 8D reports in Confluence and creates CAPA tasks in Jira.
+      icon: resource:static;icon.svg
+      prompt: resource:rovo-resources;prompt.txt
+      conversationStarters:
+        - Find nonconformances similar to this issue
+        - Has supplier lot L-0912 caused other problems?
+        - Draft the 8D report for this nonconformance
+        - Create the CAPA tasks for this issue
+      actions:
+        - find-similar-nonconformances
+        - draft-8d-report
+        - create-capa-actions
+        - supplier-history
+      skills:
+        - eight-d-report
+  action:
+    - key: find-similar-nonconformances
+      name: Find similar nonconformances
+      function: find-similar
+      actionVerb: GET
+      description: Ranks past nonconformances similar to a Jira nonconformance (same
+        part, defect words, supplier lot, recorded root cause) and returns each
+        match %, root cause and corrective action, plus the containment plan and
+        due time.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira key of the nonconformance, for example QUAL-42. Leave empty to
+            use the issue in context.
+        limit:
+          title: Number of cases
+          type: integer
+          required: false
+          description: How many similar cases to return, 1 to 3. Default 3.
+    - key: draft-8d-report
+      name: Draft 8D report
+      function: draft-8d
+      actionVerb: CREATE
+      description: Creates a draft 8D report (D0 to D8) for a nonconformance as a
+        Confluence page linked both ways with the Jira issue, and returns the
+        page link. Returns the existing page if one was already drafted.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira key of the nonconformance. Leave empty to use the issue in
+            context.
+    - key: create-capa-actions
+      name: Create CAPA actions
+      function: create-capa
+      actionVerb: CREATE
+      description: Creates the corrective and preventive action tasks (containment,
+        root cause verification, corrective actions, verification, prevention)
+        as sub-tasks of the nonconformance in Jira. Returns the existing tasks
+        if already created.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira key of the nonconformance. Leave empty to use the issue in
+            context.
+    - key: supplier-history
+      name: Supplier history
+      function: supplier-history-fn
+      actionVerb: GET
+      description: Lists every nonconformance for a supplier lot or supplier, open and
+        closed, with root causes, and recommends whether to raise a supplier
+        corrective action request (SCAR).
+      inputs:
+        supplierLot:
+          title: Supplier lot
+          type: string
+          required: false
+          description: Supplier lot number, for example L-0912.
+        supplier:
+          title: Supplier
+          type: string
+          required: false
+          description: Supplier name, used when no lot is given.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: A nonconformance key; its supplier lot is used when no lot or
+            supplier is given.
+  rovo:skill:
+    - key: eight-d-report
+      source:
+        dir: skills/eight-d-report
+      dependencies:
+        tools:
+          - find-similar-nonconformances
+          - draft-8d-report
+          - create-capa-actions
+  function:
+    - key: panel-resolver
+      handler: index.panelResolver
+    - key: admin-resolver
+      handler: index.adminResolver
+    - key: on-issue-created
+      handler: index.onIssueCreated
+    - key: find-similar
+      handler: index.findSimilarAction
+    - key: draft-8d
+      handler: index.draftEightDAction
+    - key: create-capa
+      handler: index.createCapaAction
+    - key: supplier-history-fn
+      handler: index.supplierHistoryAction
+resources:
+  - key: panel
+    path: src/frontend/panel.tsx
+  - key: admin
+    path: src/frontend/admin.tsx
+  - key: static
+    path: static
+  - key: rovo-resources
+    path: rovo
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-project
+    - storage:app
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - write:space:confluence
+app:
+  id: ari:cloud:ecosystem::app/b484e5ee-0d01-4527-8abd-6871e4c1b44b
+  runtime:
+    name: nodejs24.x
+  # One installation shared by Jira (required) and Confluence (optional): one Rovo agent,
+  # one KVS store. https://developer.atlassian.com/platform/forge/app-compatibility/
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  rovo:
+    tag: capa
+    description: Find similar nonconformances, draft 8D reports and create CAPA tasks
+    keywords:
+      - quality
+      - capa
+      - 8d
+      - nonconformance
