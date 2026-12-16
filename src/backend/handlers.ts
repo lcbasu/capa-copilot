@@ -1,13 +1,11 @@
 import Resolver from '@forge/resolver';
-import { AppError, type Deps } from './deps';
-import { analysisKey, assertIssueKey, getAnalysis } from './analysis-service';
+import { AppError } from './deps';
+import { assertIssueKey, getAnalysis } from './analysis-service';
+import { handleIssueCreated, type IssueEvent } from './trigger';
 import { createCapaTasks, draftEightD, supplierHistoryFor } from './capa-service';
 import { getConfig } from './config';
-import { getCorpus, upsertCorpus } from './corpus';
-import { loadSampleData } from './loader';
-import { getIssue, issueToNc } from './jira';
+import { sampleDataStep, type LoadState } from './loader';
 import { appDeps, userDeps } from './forge-deps';
-import { analyze, ANALYSIS_VERSION } from '../core';
 
 type Ctx = { extension?: { issue?: { key?: string } }; siteUrl?: string };
 
@@ -38,38 +36,18 @@ export const panelResolver = panel.getDefinitions();
 
 const admin = new Resolver();
 admin.define('getStatus', () => safe(() => getConfig(userDeps().store)));
-admin.define('loadSampleData', ({ context, payload }) =>
+admin.define('sampleDataStep', ({ context, payload }) =>
   safe(() => {
     const siteUrl = (context as Ctx).siteUrl;
-    const projectKey = (payload as { projectKey?: string })?.projectKey;
-    return loadSampleData(userDeps(), { ...(projectKey ? { projectKey } : {}), ...(siteUrl ? { siteUrl } : {}) });
+    const p = (payload ?? {}) as { projectKey?: string; state?: LoadState };
+    return sampleDataStep(userDeps(), { ...(p.projectKey ? { projectKey: p.projectKey } : {}), ...(siteUrl ? { siteUrl } : {}), ...(p.state ? { state: p.state } : {}) });
   }),
 );
 export const adminResolver = admin.getDefinitions();
 
-interface IssueEvent {
-  issue?: { key?: string; fields?: { project?: { key?: string } } };
-}
-
 /** avi:jira:created:issue — analyse new nonconformances so the panel opens instantly. */
 export async function onIssueCreated(event: IssueEvent): Promise<void> {
-  const deps: Deps = appDeps();
-  const key = event.issue?.key;
-  if (!key) return;
-  const { projectKey } = await getConfig(deps.store);
-  if (event.issue?.fields?.project?.key && event.issue.fields.project.key !== projectKey) return;
-  const issue = await getIssue(deps.app, key);
-  if (issue.fields.project?.key !== projectKey) return;
-  const labels = issue.fields.labels ?? [];
-  // CAPA sub-tasks and bulk-loaded demo history are not new nonconformances.
-  if (labels.includes('capa-action') || labels.includes('capa-demo')) return;
-  const nc = issueToNc(issue);
-  await upsertCorpus(deps, nc);
-  const corpus = await getCorpus(deps);
-  const analysis = analyze(nc, corpus.items, deps.now());
-  await deps.store.set(analysisKey(key), { analysis, issueUpdated: issue.fields.updated, corpusFetchedAt: corpus.fetchedAt, version: ANALYSIS_VERSION });
-  const top = analysis.matches[0];
-  deps.log?.('trigger: analysis cached', { issueKey: key, matches: analysis.matches.length, top: top ? `${top.key} ${top.matchPercent}%` : 'none', containment: analysis.containment.headline });
+  await handleIssueCreated(appDeps(), event);
 }
 
 /* Rovo actions. Inputs come from the model, so they are validated; identity comes from Forge. */

@@ -66,6 +66,9 @@ describe('CAPA actions', () => {
     expect(acts[0]!.dueInDays).toBe(1);
     expect(acts[1]!.summary).toMatch(/^Verify root cause: machine/);
     expect(acts[2]!.summary).toContain('Tool-life limit');
+    // the burr case (same part and lot, unrelated defect) is not offered as a fix or a cause
+    expect(acts.map((a) => a.summary + a.detail).join(' ')).not.toMatch(/flash/i);
+    expect(acts[3]!.summary).toContain('Torque-limited clamp');
     expect(acts[5]!.detail).toContain('Housing family');
   });
 

@@ -13,7 +13,9 @@
     "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "check": "npm run typecheck && npm run lint && npm run coverage"
+    "check": "npm run typecheck && npm run lint && npm run coverage",
+    "site": "tsx scripts/site-run.ts",
+    "coverage:all": "vitest run --coverage --coverage.include='src/**/*.ts' --coverage.exclude='src/backend/forge-deps.ts' --coverage.exclude='src/backend/handlers.ts' --coverage.exclude='src/index.ts'"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",
@@ -29,6 +31,7 @@
     "@types/react": "^18.3.33",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

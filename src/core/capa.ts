@@ -1,4 +1,5 @@
 import type { Analysis, CapaAction, Nonconformance } from './types';
+import { isRelevant } from './fishbone';
 
 /** CAPA tasks for an NC, built from its analysis. Due days follow the 8D cadence. */
 export function capaActions(nc: Nonconformance, analysis: Analysis): CapaAction[] {
@@ -24,7 +25,7 @@ export function capaActions(nc: Nonconformance, analysis: Analysis): CapaAction[
     dueInDays: 7,
   });
   const fixes = uniqueBy(
-    analysis.matches.filter((m) => m.correctiveAction),
+    analysis.matches.filter((m) => m.correctiveAction && isRelevant(m)),
     (m) => m.correctiveAction!.toLowerCase(),
   ).slice(0, 2);
   if (fixes.length === 0) {

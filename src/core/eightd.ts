@@ -1,5 +1,5 @@
 import type { Analysis, CapaAction, EightDSection, FishboneCategory, Nonconformance } from './types';
-import { FISHBONE } from './fishbone';
+import { FISHBONE, isRelevant } from './fishbone';
 import { capaActions } from './capa';
 
 /** The nine 8D disciplines (Ford Global 8D, as used in IATF 16949 / AIAG CQI-20). */
@@ -149,7 +149,7 @@ function d4(nc: Nonconformance, analysis: Analysis, opts: EightDOptions): string
 }
 
 function d5(analysis: Analysis, opts: EightDOptions): string {
-  const fixes = analysis.matches.filter((m) => m.correctiveAction);
+  const fixes = analysis.matches.filter((m) => m.correctiveAction && isRelevant(m));
   const rows = fixes.map((m) => [esc(m.correctiveAction!), issueLink(m.key, opts), `${m.matchPercent}%`, tbd, tbd]);
   return (
     (rows.length
