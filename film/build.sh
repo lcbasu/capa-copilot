@@ -3,6 +3,7 @@
 #   ./build.sh draft [workers]   1080p30, NO voice: estimated timings, synth score + effects only -> out/capa-copilot-draft-1080p.mp4
 #   ./build.sh voice [workers]   1080p30 with the ElevenLabs voice (PAID API, tts11.py) -> out/capa-copilot-demo-1080p.mp4
 #   ./build.sh 4k [workers]      2160p60 with the voice (needs `voice` run first) -> out/capa-copilot-demo-4k.mp4
+#   ./build.sh small             1080p30 two-pass ~400 kbps from the 4K master, under 10 MB -> out/capa-copilot-demo-1080p-small.mp4
 # Needs: node + Playwright (node_modules -> ~/Developer/demo-video-skill/engine/node_modules), Chrome, ffmpeg,
 # numpy (~/.demo-video-tts/.venv). The draft calls no paid API.
 # Fonts in assets/fonts: Hedvig Letters Serif and Inter, both SIL OFL 1.1. Footage: capture/shots (real captures, see capture/README.txt).
@@ -10,6 +11,11 @@ set -e
 cd "$(dirname "$0")"
 PY=~/.demo-video-tts/.venv/bin/python
 MODE=${1:-draft}; WK=${2:-4}
+if [ "$MODE" = small ]; then
+  V="scale=1920:1080:flags=lanczos,fps=30"; M=out/capa-copilot-demo-4k.mp4; (cd out && ffmpeg -y -loglevel error -i ../$M -vf "$V" -c:v libx264 -preset slower -tune stillimage -b:v 330k -pass 1 -an -f mp4 /dev/null)
+  (cd out && ffmpeg -y -loglevel error -i ../$M -vf "$V" -c:v libx264 -preset slower -tune stillimage -b:v 330k -pass 2 -c:a aac -b:a 64k -ac 2 -movflags +faststart capa-copilot-demo-1080p-small.mp4)
+  ls -la out/capa-copilot-demo-1080p-small.mp4; exit 0
+fi
 [ -e node_modules ] || ln -s ~/Developer/demo-video-skill/engine/node_modules node_modules
 python3 make_narration.py
 if [ "$MODE" = draft ]; then
