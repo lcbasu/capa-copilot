@@ -17,8 +17,11 @@ export interface CorpusCache {
 const corpusKey = (projectKey: string): string => `corpus:v1:${projectKey}`;
 
 /** Drop the free-text description before caching: scoring only needs summary + structured fields. */
+/** What the app keeps in Forge storage: no description and no person's name (no personal data stored). */
 export function trim(nc: Nonconformance): Nonconformance {
-  return { ...nc, description: '' };
+  const kept: Nonconformance = { ...nc, description: '' };
+  delete kept.reporter;
+  return kept;
 }
 
 export function corpusJql(projectKey: string): string {

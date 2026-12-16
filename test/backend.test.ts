@@ -264,3 +264,13 @@ describe('8D page and CAPA tasks', () => {
     expect((await supplierHistoryFor(ctx.appOnly, { supplierLot: 'L-0912' })).total).toBe(3);
   });
 });
+
+describe('stored data', () => {
+  it('keeps no person name and no description in the stored corpus', async () => {
+    const { trim } = await import('../src/backend/corpus');
+    const kept = trim({ key: 'QUAL-1', summary: 's', description: 'long text', reporter: 'Jane Doe' } as never);
+    expect(kept).not.toHaveProperty('reporter');
+    expect((kept as { description: string }).description).toBe('');
+    expect(JSON.stringify(kept)).not.toContain('Jane Doe');
+  });
+});
