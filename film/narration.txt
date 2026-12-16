@@ -1,0 +1,55 @@
+CAPA Copilot demo film: narration (~3 min). Voice: ElevenLabs Rachelle (G3Il95iGz0lclzMySk7L), eleven_v3. Spoken spellings: CAPA = 'Capa' (one word), 8D = 'eight D', QUAL-45 = 'qual forty-five', L-0912 = 'L zero nine one two', H-220 = 'H two twenty'.
+Every screen is a real capture of the production app on one-atlas-gyct (16 Dec 2026, sample plant = DEMO DATA). Captions use the 'caption' text (written spellings).
+
+1. hook [curious]
+A housing fails its pressure test on line three. The fix is probably already in Jira: a near-identical case, closed long ago, buried in old tickets nobody has time to search.
+   On screen: A new nonconformance card pops in front of 40 closed demo tickets (real QUAL titles) scrolling past; QUAL-4 glows.
+
+2. pain [serious]
+So quality engineers search by hand, set containment from memory, and write the eight D report from scratch. That takes days.
+   On screen: Three 'today' cards from docs/submission.html: search by hand, due time from memory, 8D written from scratch (days).
+
+3. brand [excited]
+Meet Capa Copilot. Root cause in minutes, inside Jira, for manufacturing and regulated quality teams.
+   On screen: App icon, wordmark, the tagline with highlighter, 'for manufacturing and regulated quality teams'.
+
+4. issue [confident]
+Here's a nonconformance on our demo plant: qual forty-five. A porosity leak on housing H two twenty, from supplier lot L zero nine one two. Severity: critical.
+   On screen: capture/raw/issue45.png: the real QUAL-45 issue view; lot and severity lines highlighted; 'Demo data' pill.
+
+5. panel [excited]
+Open the Capa Copilot panel, and the answer is already there. Containment first: stop line three and quarantine the lot within four hours. Then the closest past cases, ranked. The top one is an eighty-nine percent match, with its root cause and the fix that worked.
+   On screen: capture/raw/panel45.png: containment banner, then case 1 QUAL-4 (89% match) with root cause and fix.
+
+6. how [calm]
+Every match explains itself: same part, similar defect words, same supplier lot. Scoring is deterministic and tested, with no paid model calls. And a Forge trigger analyzes every new issue the moment it's created, so the panel opens instantly.
+   On screen: The four weights from README (0.35/0.35/0.20/0.10), the real match-reason line, the panel footer 'deterministic scoring, no AI cost', the trigger avi:jira:created:issue.
+
+7. eightd [excited]
+One click on Draft eight D report, and a full D zero to D eight draft lands in Confluence, linked both ways with the issue: the team, five W two H, containment, ranked root-cause hypotheses, five whys, a fishbone, and corrective actions.
+   On screen: capture/raw/draft-done45.png then the real Confluence page (c8d-1..4) with a D0-D8 rail lighting up.
+
+8. capa [confident]
+Then Create Capa tasks turns the plan into real Jira sub-tasks: containment, root-cause check, corrective action, verification and prevention.
+   On screen: capture/raw/capa-done45.png and the issue's new sub-tasks QUAL-65..69 (subtasks45.png, avatar masked).
+
+9. rovo [warm]
+Have a follow-up question? Ask the Capa Copilot agent in Rovo. It finds similar cases right in the chat. Ask, has supplier lot L zero nine one two caused other problems? It lists every case on that lot, and recommends a supplier corrective action request.
+   On screen: Rovo chat: agent card, the similar-cases answer, then the L-0912 answer with the SCAR recommendation.
+
+10. agent [confident]
+Under the hood, it's a Rovo agent with four Forge actions and a reusable eight D skill. Rovo phrases the answer; the facts come from the same tested core as the panel.
+   On screen: Diagram from manifest.yml: rovo:agent -> 4 actions + rovo:skill eight-d-report -> src/core.
+
+11. forge [calm]
+And it's all built on Forge: an issue panel, a trigger, an admin page and Forge storage. It works in Jira and Confluence as the signed-in user, so people only see cases they can open, and it stores no personal data.
+   On screen: Forge modules grid (jira:issuePanel, trigger, jira:adminPage, Forge KVS, Jira + Confluence REST as the user) and three trust facts.
+
+12. tryit [happy]
+Want to try it? One click on Load sample plant data sets up a clearly labelled demo plant with forty-five cases.
+   On screen: capture/raw/admin.png: the real admin page, the button highlighted.
+
+13. close [excited]
+Capa Copilot. Root cause in minutes, inside Jira. Made by Lokesh Basu.
+   On screen: Wordmark, the line, 'Built on Atlassian Forge with Rovo, Jira and Confluence', 'Made by Lokesh Basu'.
+
