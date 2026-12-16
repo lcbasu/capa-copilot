@@ -161,6 +161,13 @@ app:
   id: ari:cloud:ecosystem::app/b484e5ee-0d01-4527-8abd-6871e4c1b44b
   runtime:
     name: nodejs24.x
+  # One installation shared by Jira (required) and Confluence (optional): one Rovo agent,
+  # one KVS store. https://developer.atlassian.com/platform/forge/app-compatibility/
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   rovo:
     tag: capa
     description: Find similar nonconformances, draft 8D reports and create CAPA tasks
