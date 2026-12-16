@@ -1,7 +1,7 @@
 import { route } from '@forge/api';
 import { buildEightD, capaActions, renderEightDStorage, supplierHistory, textToAdf, type SupplierHistory } from '../core';
 import { AppError, expectJson, JSON_HEADERS, type Api, type Deps } from './deps';
-import { getConfig } from './config';
+import { getConfig, saveConfig, type AppConfig } from './config';
 import { requireAnalysis, assertIssueKey } from './analysis-service';
 import { getCorpus } from './corpus';
 import { getIssue, issueToNc, visibleKeys } from './jira';
@@ -33,19 +33,43 @@ function pageUrl(page: PageResponse, siteUrl: string | undefined): string {
   return `${base}${webui}`;
 }
 
+/** Stable remote-link id per issue: re-posting replaces the link instead of adding one. */
+export const remoteLinkId = (issueKey: string): string => `capa-copilot-8d:${issueKey}`;
+
+/** Find the configured 8D space, or the space with key QUAL (read only), and remember it. */
+async function resolveSpace(deps: Deps, user: Api, config: AppConfig): Promise<AppConfig> {
+  if (config.spaceId && config.siteUrl) return config;
+  const res = await user.requestConfluence(route`/wiki/api/v2/spaces?keys=${config.spaceKey ?? 'QUAL'}&limit=1`, { headers: { Accept: 'application/json' } });
+  const list = await expectJson<{ results?: { id: string; key: string }[]; _links?: { base?: string } }>(res, 'Finding the Confluence space');
+  const space = list.results?.[0];
+  const next: AppConfig = { ...config };
+  if (!next.spaceId && space) {
+    next.spaceId = space.id;
+    next.spaceKey = space.key;
+  }
+  if (!next.siteUrl && list._links?.base) next.siteUrl = list._links.base.replace(/\/wiki\/?$/, '');
+  if (next.spaceId !== config.spaceId || next.siteUrl !== config.siteUrl) await saveConfig(deps.store, next);
+  return next;
+}
+
+/** Only a page whose status is "current" counts; trashed, archived or deleted pages do not. */
+async function livePage(user: Api, pageId: string): Promise<boolean> {
+  const res = await user.requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return false;
+  const page = (await res.json()) as { status?: string };
+  return page.status === 'current';
+}
+
 /** Create (once) the 8D draft page in Confluence and link it both ways with the Jira issue. */
 export async function draftEightD(deps: Deps, issueKey: string, siteUrl?: string): Promise<EightDResult> {
   const user = needUser(deps);
   const key = assertIssueKey(issueKey);
-  const config = await getConfig(deps.store);
+  const config = await resolveSpace(deps, user, await getConfig(deps.store));
   const site = siteUrl ?? config.siteUrl;
   if (!config.spaceId) throw new AppError('No Confluence space is set up yet. A Jira admin can set one on the CAPA Copilot admin page (Load sample plant data).');
 
   const existing = await deps.store.get<EightDResult>(`8d:${key}`);
-  if (existing) {
-    const res = await user.requestConfluence(route`/wiki/api/v2/pages/${existing.pageId}`, { headers: { Accept: 'application/json' } });
-    if (res.ok) return { ...existing, created: false };
-  }
+  if (existing && (await livePage(user, existing.pageId))) return { ...existing, created: false };
 
   const view = await requireAnalysis(deps, key);
   const issueUrl = site ? `${site}/browse/${key}` : undefined;
@@ -53,34 +77,44 @@ export async function draftEightD(deps: Deps, issueKey: string, siteUrl?: string
   const report = buildEightD(view.nc, view.analysis, opts);
   const body = renderEightDStorage(report, opts);
 
-  const res = await user.requestConfluence(route`/wiki/api/v2/pages`, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ spaceId: config.spaceId, status: 'current', title: report.title, body: { representation: 'storage', value: body } }),
-  });
+  const create = (title: string) =>
+    user.requestConfluence(route`/wiki/api/v2/pages`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ spaceId: config.spaceId, status: 'current', title, body: { representation: 'storage', value: body } }),
+    });
+  let res = await create(report.title);
   let page: PageResponse;
   if (res.status === 400 || res.status === 409) {
-    // A page with this title already exists in the space (e.g. created before the cache was cleared): reuse it.
-    const found = await user.requestConfluence(route`/wiki/api/v2/spaces/${config.spaceId}/pages?title=${report.title}&limit=1`, { headers: { Accept: 'application/json' } });
+    // Title taken: reuse a live page with that title, else (e.g. the old one is in the trash) use a dated title.
+    const found = await user.requestConfluence(route`/wiki/api/v2/spaces/${config.spaceId}/pages?title=${report.title}&status=current&limit=1`, { headers: { Accept: 'application/json' } });
     const list = await expectJson<{ results?: PageResponse[] }>(found, 'Finding the existing 8D page');
-    if (!list.results?.[0]) await expectJson(res, 'Creating the 8D page');
-    page = list.results![0]!;
+    if (list.results?.[0]) page = list.results[0];
+    else {
+      res = await create(`${report.title} (${deps.now().toISOString().slice(0, 16).replace('T', ' ')} UTC)`.slice(0, 255));
+      page = await expectJson<PageResponse>(res, 'Creating the 8D page');
+    }
   } else {
     page = await expectJson<PageResponse>(res, 'Creating the 8D page');
   }
   const url = pageUrl(page, site);
 
-  // Jira → Confluence: a remote link on the issue. Confluence → Jira: the link in the page header.
+  // Jira → Confluence: a remote link on the issue (stable id, so a redraft replaces it).
+  // Confluence → Jira: the link in the page header.
+  if (existing) {
+    // Links written before the stable id existed were keyed by page id.
+    await user.requestJira(route`/rest/api/3/issue/${key}/remotelink?globalId=${`capa-copilot-8d-${existing.pageId}`}`, { method: 'DELETE' });
+  }
   const link = await user.requestJira(route`/rest/api/3/issue/${key}/remotelink`, {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ globalId: `capa-copilot-8d-${page.id}`, relationship: '8D report', object: { url, title: page.title ?? report.title, summary: 'Draft 8D report (CAPA Copilot)' } }),
+    body: JSON.stringify({ globalId: remoteLinkId(key), relationship: '8D report', object: { url, title: page.title ?? report.title, summary: 'Draft 8D report (CAPA Copilot)' } }),
   });
   await expectJson(link, 'Linking the 8D page to the issue');
 
   const result: EightDResult = { issueKey: key, pageId: page.id, url, title: page.title ?? report.title, created: true };
   await deps.store.set(`8d:${key}`, result);
-  deps.log?.('8D page created', { issueKey: key, pageId: page.id });
+  deps.log?.('8D page created', { issueKey: key, pageId: page.id, replaced: existing?.pageId ?? null });
   return result;
 }
 

@@ -29,8 +29,26 @@ function Panel() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    // First paint from the KVS cache, then check Jira for edits in the background.
+    let live = true;
+    void (async () => {
+      const t0 = Date.now();
+      const first = await call<AnalysisView>('getAnalysis', { fast: true });
+      console.log(`[capa-copilot] panel first invoke ${Date.now() - t0} ms`, isErr(first) ? 'error' : first.unverified ? 'fast path' : 'full path');
+      if (!live) return;
+      if (isErr(first)) setError(first.error);
+      else setView(first);
+      if (!isErr(first) && !first.unverified) return;
+      const checked = await call<AnalysisView>('getAnalysis', {});
+      if (!live) return;
+      if (isErr(checked)) {
+        if (isErr(first)) setError(checked.error);
+      } else setView(checked);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const run = async (kind: '8d' | 'capa') => {
     setBusy(kind);
@@ -137,7 +155,7 @@ function Panel() {
         </SectionMessage>
       )}
       <Text size="small" color="color.text.subtlest">
-        {view.cached ? 'Cached analysis' : 'Fresh analysis'} · {new Date(a.computedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · deterministic scoring, no AI cost
+        {view.unverified ? 'Cached analysis, checking for edits…' : view.cached ? 'Cached analysis' : 'Fresh analysis'} · {new Date(a.computedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · deterministic scoring, no AI cost
       </Text>
     </Stack>
   );

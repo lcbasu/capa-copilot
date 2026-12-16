@@ -12,7 +12,7 @@ export class FakeAtlassian {
   projects = new Set<string>();
   issues: FakeIssue[] = [];
   spaces: { id: string; key: string; name: string }[] = [];
-  pages: { id: string; spaceId: string; title: string; body: string }[] = [];
+  pages: { id: string; spaceId: string; title: string; body: string; status: string }[] = [];
   remoteLinks: { key: string; body: Record<string, unknown> }[] = [];
   issueLinks: Record<string, unknown>[] = [];
   calls: string[] = [];
@@ -119,8 +119,17 @@ export class FakeAtlassian {
       issue.fields.resolution = { name: 'Done' };
       return this.res(204);
     }
-    if (method === 'POST' && (m = /^\/rest\/api\/3\/issue\/([A-Z0-9]+-\d+)\/remotelink$/.exec(p))) {
-      this.remoteLinks.push({ key: m[1]!, body });
+    if ((m = /^\/rest\/api\/3\/issue\/([A-Z0-9]+-\d+)\/remotelink$/.exec(p))) {
+      const key = m[1]!;
+      if (method === 'DELETE') {
+        const gid = url.searchParams.get('globalId');
+        const before = this.remoteLinks.length;
+        this.remoteLinks = this.remoteLinks.filter((l) => !(l.key === key && l.body.globalId === gid));
+        return this.res(before === this.remoteLinks.length ? 404 : 204);
+      }
+      // Jira upserts by globalId.
+      this.remoteLinks = this.remoteLinks.filter((l) => !(l.key === key && body.globalId && l.body.globalId === body.globalId));
+      this.remoteLinks.push({ key, body });
       return this.res(201, { id: 1 });
     }
     if (method === 'POST' && p === '/rest/api/3/issueLink') {
@@ -129,7 +138,7 @@ export class FakeAtlassian {
     }
     if (method === 'GET' && p === '/wiki/api/v2/spaces') {
       const key = url.searchParams.get('keys');
-      return this.res(200, { results: this.spaces.filter((s) => s.key === key) });
+      return this.res(200, { results: this.spaces.filter((s) => s.key === key), _links: { base: 'https://fake.atlassian.net/wiki' } });
     }
     if (method === 'POST' && p === '/wiki/api/v2/spaces') {
       const s = { id: String(900 + this.spaces.length), key: body.key, name: body.name };
@@ -137,11 +146,11 @@ export class FakeAtlassian {
       return this.res(200, s);
     }
     if (method === 'POST' && p === '/wiki/api/v2/pages') {
-      if (this.failPageCreate > 0) {
-        this.failPageCreate--;
+      if (this.failPageCreate > 0 || this.pages.some((x) => x.title === body.title && x.spaceId === body.spaceId)) {
+        this.failPageCreate = Math.max(0, this.failPageCreate - 1);
         return this.res(400, 'A page with this title already exists');
       }
-      const page = { id: String(5000 + this.pages.length), spaceId: body.spaceId, title: body.title, body: body.body.value };
+      const page = { id: String(5000 + this.pages.length), spaceId: body.spaceId, title: body.title, body: body.body.value, status: 'current' };
       this.pages.push(page);
       return this.res(200, { id: page.id, title: page.title, _links: { webui: `/spaces/QUAL/pages/${page.id}`, base: 'https://fake.atlassian.net/wiki' } });
     }
@@ -151,7 +160,8 @@ export class FakeAtlassian {
     }
     if (method === 'GET' && (m = /^\/wiki\/api\/v2\/spaces\/(\d+)\/pages$/.exec(p))) {
       const title = url.searchParams.get('title');
-      return this.res(200, { results: this.pages.filter((x) => x.spaceId === m![1] && x.title === title).map((x) => ({ id: x.id, title: x.title })) });
+      const status = url.searchParams.get('status');
+      return this.res(200, { results: this.pages.filter((x) => x.spaceId === m![1] && x.title === title && (!status || x.status === status)).map((x) => ({ id: x.id, title: x.title })) });
     }
     return this.res(500, `fake: unhandled ${method} ${path}`);
   }

@@ -116,6 +116,21 @@ describe('analysis service, panel and trigger', () => {
     expect((await getAnalysis(ctx.deps, key)).cached).toBe(false);
   });
 
+  it('fast path answers from KVS only (plus one visibility search) and flags it for revalidation', async () => {
+    const key = keyOf(ctx.fake, 'O02');
+    const miss = await getAnalysis(ctx.deps, key, { fast: true });
+    expect(miss).toMatchObject({ cached: false });
+    expect(miss.unverified).toBeUndefined();
+    ctx.fake.calls = [];
+    const hit = await getAnalysis(ctx.deps, key, { fast: true });
+    expect(hit).toMatchObject({ cached: true, unverified: true, applicable: true });
+    expect(hit.analysis!.matches[0]!.key).toBe(keyOf(ctx.fake, 'R05'));
+    expect(ctx.fake.calls).toEqual(['user POST /rest/api/3/search/jql']);
+    // an old entry or a different quality project falls back to the full path
+    ctx.store.data.set('config:v1', { ...(await getConfig(ctx.store)), projectKey: 'OTHER' });
+    expect((await getAnalysis(ctx.deps, key, { fast: true })).applicable).toBe(false);
+  });
+
   it('hides past cases the user cannot open', async () => {
     const key = keyOf(ctx.fake, 'O01');
     const twin = keyOf(ctx.fake, 'R01');
@@ -147,6 +162,11 @@ describe('analysis service, panel and trigger', () => {
     expect(await handleIssueCreated(ctx.appOnly, { issue: { key: eng.key } })).toBe('other-project');
     const sub = ctx.fake.addIssue('QUAL', 'task', '', { labels: ['capa-action'] });
     expect(await handleIssueCreated(ctx.appOnly, { issue: { key: sub.key } })).toBe('skipped-label');
+    const history = ctx.fake.addIssue('QUAL', 'old', '', { labels: ['capa-demo', 'nonconformance', 'capa-demo-r07'] });
+    expect(await handleIssueCreated(ctx.appOnly, { issue: { key: history.key } })).toBe('skipped-label');
+    // a hand-made demo nonconformance (capa-demo, no sample id) is analysed
+    const demo = ctx.fake.addIssue('QUAL', 'Paint peeling on cover C-305', 'Part: C-305 Cover\nDefect: paint peels at cross-hatch test', { labels: ['capa-demo', 'nonconformance'] });
+    expect(await handleIssueCreated(ctx.appOnly, { issue: { key: demo.key } })).toBe('analysed');
   });
 });
 
@@ -181,6 +201,7 @@ describe('8D page and CAPA tasks', () => {
     expect(r.pageId).toBe(ctx.fake.pages[0]!.id);
     await expect(draftEightD(ctx.appOnly, key)).rejects.toThrow(/signed-in user/);
     ctx.store.data.set('config:v1', { projectKey: 'QUAL' });
+    ctx.fake.spaces = [];
     await expect(draftEightD(ctx.deps, keyOf(ctx.fake, 'O03'))).rejects.toThrow(/No Confluence space/);
   });
 
@@ -195,6 +216,31 @@ describe('8D page and CAPA tasks', () => {
     expect(sub.fields.labels).toEqual(['capa-action']);
     expect(sub.fields.duedate).toBeUndefined();
     expect((await createCapaTasks(ctx.deps, key)).created).toBe(false);
+  });
+
+  it('a trashed 8D page does not count: drafts a new one and replaces the cached id and the remote link', async () => {
+    const key = keyOf(ctx.fake, 'O03');
+    const first = await draftEightD(ctx.deps, key);
+    // Simulate a link written by the previous version (keyed by page id) as well.
+    ctx.fake.remoteLinks = [{ key, body: { globalId: `capa-copilot-8d-${first.pageId}`, object: { url: first.url } } }];
+    ctx.fake.pages[0]!.status = 'trashed';
+    const second = await draftEightD(ctx.deps, key);
+    expect(second.created).toBe(true);
+    expect(second.pageId).not.toBe(first.pageId);
+    expect(second.title).toMatch(/^8D .* \(2026-12-16 09:00 UTC\)$/); // old title still held by the trashed page
+    expect((await ctx.store.get<{ pageId: string }>(`8d:${key}`))!.pageId).toBe(second.pageId);
+    const links = ctx.fake.remoteLinks.filter((l) => l.key === key);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.body).toMatchObject({ globalId: `capa-copilot-8d:${key}`, object: expect.objectContaining({ url: second.url }) });
+    // a live page is reused
+    expect((await draftEightD(ctx.deps, key)).created).toBe(false);
+  });
+
+  it('finds the QUAL space and site URL when the admin loader never ran in this install', async () => {
+    ctx.store.data.set('config:v1', { projectKey: 'QUAL' });
+    const r = await draftEightD(ctx.deps, keyOf(ctx.fake, 'O04'));
+    expect(r.created).toBe(true);
+    expect(await getConfig(ctx.store)).toMatchObject({ spaceId: '900', spaceKey: 'QUAL', siteUrl: 'https://fake.atlassian.net' });
   });
 
   it('links tasks when the project has no sub-task type', async () => {

@@ -4,7 +4,7 @@ import { containmentPlan } from './containment';
 import { rootCauseHypotheses } from './fishbone';
 
 /** Bump when the analysis shape or scoring changes so cached results are recomputed. */
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 
 /** One call used by the panel, the trigger and the Rovo actions, so all three agree. */
 export function analyze(target: Nonconformance, corpus: Nonconformance[], now: Date, opts: FindOptions = {}): Analysis {

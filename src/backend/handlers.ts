@@ -28,7 +28,14 @@ function issueFromContext(ctx: Ctx): string {
 
 const panel = new Resolver();
 panel.define('getAnalysis', ({ context, payload }) =>
-  safe(() => getAnalysis(userDeps(), issueFromContext(context as Ctx), { refresh: !!(payload as { refresh?: boolean })?.refresh })),
+  safe(async () => {
+    const t0 = Date.now();
+    const key = issueFromContext(context as Ctx);
+    const p = (payload ?? {}) as { refresh?: boolean; fast?: boolean };
+    const view = await getAnalysis(userDeps(), key, { refresh: !!p.refresh, fast: !!p.fast });
+    console.log('[capa-copilot] timing panel.getAnalysis', JSON.stringify({ issueKey: key, ms: Date.now() - t0, mode: p.refresh ? 'refresh' : p.fast ? 'fast' : 'validate', cached: !!view.cached, unverified: !!view.unverified }));
+    return view;
+  }),
 );
 panel.define('draft8D', ({ context }) => safe(() => draftEightD(userDeps(), issueFromContext(context as Ctx), (context as Ctx).siteUrl)));
 panel.define('createCapaTasks', ({ context }) => safe(() => createCapaTasks(userDeps(), issueFromContext(context as Ctx))));
