@@ -13,7 +13,7 @@ Scoring is deterministic and tested. The app makes no paid model calls and does 
 
 ## Try it (judges)
 
-1. Install: `<install link: added at submission>` (Jira and Confluence on the same site).
+1. Install: `<install link: added at submission>`. The app installs on Jira and, when offered, connects to Confluence on the same site (one installation, so exactly one Rovo agent). Confluence holds the 8D pages.
 2. Rovo must be on for the site (Atlassian Administration › Rovo). The **CAPA Copilot** agent shows up in Rovo chat › Agents.
 3. In Jira go to **Settings › Apps › CAPA Copilot** (admin page) and click **Load sample plant data**. This creates project `QUAL` (or uses the key you type) with 45 issues labelled `capa-demo` and marked DEMO DATA, and a Confluence space `QUAL` for 8D reports. Running it again adds only what is missing. It needs the Jira admin permission to create the project.
 4. Open one of the five open nonconformances it lists, for example *Bore diameter out of tolerance, housing H-220, line 3*. Open the **CAPA Copilot** panel (the app button under the issue title). The first time, Jira asks you to allow the app to act on your behalf.
@@ -54,7 +54,7 @@ nvm exec 24 npm run coverage:all # coverage for core + backend services
 nvm exec 24 forge lint
 nvm exec 24 forge deploy -e development
 nvm exec 24 forge install --site <site>.atlassian.net --product jira
-nvm exec 24 forge install --site <site>.atlassian.net --product confluence
+nvm exec 24 forge install --site <site>.atlassian.net --product confluence   # connects to the same installation (app.compatibility)
 ```
 
 `scripts/site-run.ts` runs the backend services against a real site over REST with an API token (`FORGE_EMAIL`, `FORGE_API_TOKEN` in the environment), without deploying: `npm run site -- <site> load | open | analyze QUAL-41 | draft8d QUAL-41 | capa QUAL-41 | trigger QUAL-57 | supplier L-0912`.
